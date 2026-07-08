@@ -107,14 +107,30 @@
     border-radius:7px; padding:5px 9px; white-space:nowrap;
     font-family:var(--f-mono);
   }
-  .hub .hub-name{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--hc)}
-  .hub .hub-stat{font-size:9.5px; color:var(--moon-mute); margin-top:2px}
+  .hub .hub-name{font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--hc)}
+  .hub .hub-stat{font-size:9px; color:var(--moon-mute); margin-top:2px}
   .hub .hub-stat .n{color:var(--moon-soft)}
   @media (max-width:520px){
-    .hub{padding:4px 7px}
-    .hub .hub-name{font-size:8.5px}
-    .hub .hub-stat{font-size:8px}
+    .hub{padding:3px 6px; border-radius:5px}
+    .hub .hub-name{font-size:7.5px}
+    .hub .hub-stat{font-size:6.5px}
   }
+
+  .feed-input{
+    margin-top:20px; display:flex; gap:10px;
+  }
+  .feed-input input{
+    flex:1; background:var(--space-2); border:1px solid var(--line); border-radius:12px;
+    padding:13px 16px; color:var(--moon); font-family:var(--f-body); font-size:14px;
+    outline:none; transition:border-color .3s;
+  }
+  .feed-input input::placeholder{color:var(--moon-faint)}
+  .feed-input input:focus{border-color:var(--teal)}
+  .feed-input button{
+    width:46px; border:1px solid var(--line); border-radius:12px; background:var(--space-2);
+    color:var(--teal); font-size:18px; cursor:pointer; transition:border-color .3s, background .3s;
+  }
+  .feed-input button:hover{border-color:var(--teal); background:var(--space-3)}
 
   .feed{
     margin-top:24px; border:1px solid var(--line); border-radius:14px;
@@ -154,7 +170,7 @@
   <header class="hero">
     <div class="eyebrow">Lab · Athena</div>
     <h1>A mind,<br>mid-thought.</h1>
-    <p class="lede">Athena is a live map of how a coding agent's work moves through six layers, from reading the task to writing the change, drawn as a neural network instead of a progress bar.</p>
+    <p class="lede">Athena is a live map of how a coding agent's work moves through nine regions of a simulated mind, from reading the task to writing the change, drawn as a neural network instead of a progress bar.</p>
   </header>
 
   <section class="athena-section">
@@ -162,38 +178,55 @@
     <div class="athena-shell">
       <div class="neural-frame">
         <canvas id="athena-canvas" width="560" height="560" aria-hidden="true"></canvas>
-        <div class="hub" data-hub="reasoning" style="--hx:0.30; --hy:0.22; --hc:#9B7FE0">
-          <div class="hub-name">Reasoning</div>
-          <div class="hub-stat"><span class="n">154</span> instances · firing <span class="n rate">2.8k</span></div>
+        <div class="hub" data-hub="prefrontal" style="--hx:0.50; --hy:0.13; --hc:#E8A54C">
+          <div class="hub-name">Prefrontal</div>
+          <div class="hub-stat"><span class="n">142</span> neurons · firing <span class="n rate">2.4k</span></div>
         </div>
-        <div class="hub" data-hub="memory" style="--hx:0.62; --hy:0.18; --hc:#5B8DEF">
-          <div class="hub-name">Memory</div>
-          <div class="hub-stat"><span class="n">88</span> instances · firing <span class="n rate">1.2k</span></div>
-        </div>
-        <div class="hub" data-hub="language" style="--hx:0.76; --hy:0.42; --hc:#E8615C">
+        <div class="hub" data-hub="language" style="--hx:0.78; --hy:0.22; --hc:#E8615C">
           <div class="hub-name">Language</div>
-          <div class="hub-stat"><span class="n">210</span> instances · firing <span class="n rate">3.4k</span></div>
+          <div class="hub-stat"><span class="n">210</span> neurons · firing <span class="n rate">3.4k</span></div>
         </div>
-        <div class="hub" data-hub="concept" style="--hx:0.24; --hy:0.58; --hc:#6BC5BD">
-          <div class="hub-name">Concept Layer</div>
-          <div class="hub-stat"><span class="n">128</span> instances · firing <span class="n rate">2.1k</span></div>
+        <div class="hub" data-hub="hippocampus" style="--hx:0.86; --hy:0.44; --hc:#5B8DEF">
+          <div class="hub-name">Hippocampus</div>
+          <div class="hub-stat"><span class="n">88</span> neurons · firing <span class="n rate">1.2k</span></div>
         </div>
-        <div class="hub" data-hub="feature" style="--hx:0.66; --hy:0.68; --hc:#E8B54C">
-          <div class="hub-name">Feature Layer</div>
-          <div class="hub-stat"><span class="n">96</span> instances · firing <span class="n rate">1.6k</span></div>
+        <div class="hub" data-hub="sensory" style="--hx:0.82; --hy:0.69; --hc:#4FD1E8">
+          <div class="hub-name">Sensory Cortex</div>
+          <div class="hub-stat"><span class="n">104</span> neurons · firing <span class="n rate">1.8k</span></div>
         </div>
-        <div class="hub" data-hub="motor" style="--hx:0.46; --hy:0.85; --hc:#6FCF7A">
+        <div class="hub" data-hub="motor" style="--hx:0.70; --hy:0.85; --hc:#6FCF7A">
           <div class="hub-name">Motor Cortex</div>
-          <div class="hub-stat"><span class="n">132</span> instances · firing <span class="n rate">2.0k</span></div>
+          <div class="hub-stat"><span class="n">132</span> neurons · firing <span class="n rate">2.0k</span></div>
+        </div>
+        <div class="hub" data-hub="cerebellum" style="--hx:0.30; --hy:0.85; --hc:#E87FC0">
+          <div class="hub-name">Cerebellum</div>
+          <div class="hub-stat"><span class="n">76</span> neurons · firing <span class="n rate">1.1k</span></div>
+        </div>
+        <div class="hub" data-hub="feature" style="--hx:0.18; --hy:0.69; --hc:#E8D34C">
+          <div class="hub-name">Feature Layer</div>
+          <div class="hub-stat"><span class="n">96</span> neurons · firing <span class="n rate">1.6k</span></div>
+        </div>
+        <div class="hub" data-hub="association" style="--hx:0.14; --hy:0.44; --hc:#9B7FE0">
+          <div class="hub-name">Association</div>
+          <div class="hub-stat"><span class="n">154</span> neurons · firing <span class="n rate">2.8k</span></div>
+        </div>
+        <div class="hub" data-hub="concept" style="--hx:0.22; --hy:0.22; --hc:#6BC5BD">
+          <div class="hub-name">Concept Layer</div>
+          <div class="hub-stat"><span class="n">128</span> neurons · firing <span class="n rate">2.1k</span></div>
         </div>
       </div>
     </div>
+    <form class="feed-input" id="feedForm">
+      <input type="text" id="feedText" placeholder="Feed the brain… type something" autocomplete="off" maxlength="80" />
+      <button type="submit" aria-label="Send">→</button>
+    </form>
     <div class="feed" id="feed" aria-live="polite"></div>
   </section>
 
   <section class="note">
     <h2>What this is</h2>
-    <p>Every file a coding agent touches passes through the same rough stages: understand the request, work out what needs to change, generate the code, reason about edge cases, pull in context it remembers, then act on the file. This maps those stages as six firing regions instead of a log scrolling past.</p>
+    <p>Every file a coding agent touches passes through the same rough stages: understand the request, work out what needs to change, generate the code, reason about edge cases, pull in context it remembers, then act on the file. This maps those stages as nine firing regions instead of a log scrolling past.</p>
+    <p>Type something into the field above and Athena lights up whichever region best fits it, matched by keyword entirely in your browser. Nothing you type is sent anywhere or stored.</p>
     <p class="mut">This page is a scripted animation, not a live connection to a real session or a literal diagram of how Claude Code works internally. It exists to show the shape of the process, not the terminal it actually runs in.</p>
   </section>
 
