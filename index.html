@@ -14,7 +14,7 @@
 <meta charset="utf-8" />
 <title>Athena · a neural map of a coding agent thinking | Aykiz Intelligence</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="description" content="Athena is a neural map of a coding agent's work, six layers firing as it moves from reading a task to writing the change. A scripted lab piece from Aykiz Intelligence, the one-person studio of Miraz Mullick." />
+<meta name="description" content="Athena is a 3D neural map of a coding agent's work: a glowing brain-shaped core you can drag, zoom, and click through, nine regions firing as it moves from reading a task to writing the change. A scripted lab piece from Aykiz Intelligence, the one-person studio of Miraz Mullick." />
 <meta name="author" content="Miraz Mullick" />
 <meta name="theme-color" content="#04060D" />
 <meta name="color-scheme" content="dark" />
@@ -26,13 +26,13 @@
 <meta property="og:site_name" content="Aykiz Intelligence" />
 <meta property="og:url" content="https://mumullickm.github.io/athena/" />
 <meta property="og:title" content="Athena · a neural map of a coding agent thinking" />
-<meta property="og:description" content="Six layers firing as a coding agent moves from reading a task to writing the change." />
+<meta property="og:description" content="A 3D brain you can drag, zoom, and click through: nine regions firing as a coding agent moves from reading a task to writing the change." />
 <meta property="og:image" content="https://aykizintelligence.com/assets/og-card.png" />
 <meta property="og:image:alt" content="Athena, a lab piece from Aykiz Intelligence" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content="@aykizintel" />
 <meta name="twitter:title" content="Athena · a neural map of a coding agent thinking" />
-<meta name="twitter:description" content="Six layers firing as a coding agent moves from reading a task to writing the change." />
+<meta name="twitter:description" content="A 3D brain you can drag, zoom, and click through: nine regions firing as a coding agent moves from reading a task to writing the change." />
 <meta name="twitter:image" content="https://aykizintelligence.com/assets/og-card.png" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -97,16 +97,17 @@
     background: radial-gradient(circle at 50% 50%, var(--space-3) 0%, var(--space-2) 70%, var(--space) 100%);
     border:1px solid var(--line); border-radius:20px; padding:28px 14px;
   }
-  .neural-frame{ position:relative; width:100%; max-width:560px; aspect-ratio:1/1; }
-  #athena-canvas{ position:absolute; inset:0; width:100%; height:100%; display:block }
+  .neural-frame{ position:relative; width:100%; max-width:560px; aspect-ratio:1/1; overflow:hidden; border-radius:14px; }
+  #athena-canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none }
+  #athena-canvas:active{ cursor:grabbing }
   .hub{
-    position:absolute; transform:translate(-50%,-50%); pointer-events:none;
-    left:calc(var(--hx) * 100%); top:calc(var(--hy) * 100%);
+    position:absolute; left:0; top:0; pointer-events:auto; cursor:pointer;
     border:1px solid color-mix(in srgb, var(--hc) 55%, transparent);
     background:rgba(8,11,21,0.6); backdrop-filter:blur(3px);
     border-radius:7px; padding:5px 9px; white-space:nowrap;
-    font-family:var(--f-mono);
+    font-family:var(--f-mono); transition:border-color .25s, background .25s;
   }
+  .hub:hover, .hub.is-active{ background:rgba(8,11,21,0.85); border-color:var(--hc) }
   .hub .hub-name{font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--hc)}
   .hub .hub-stat{font-size:9px; color:var(--moon-mute); margin-top:2px}
   .hub .hub-stat .n{color:var(--moon-soft)}
@@ -114,6 +115,38 @@
     .hub{padding:3px 6px; border-radius:5px}
     .hub .hub-name{font-size:7.5px}
     .hub .hub-stat{font-size:6.5px}
+  }
+
+  .frame-hint{
+    display:flex; justify-content:center; gap:18px; margin-top:14px;
+    font-family:var(--f-mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--moon-faint);
+  }
+
+  .hub-detail{
+    position:absolute; inset:auto 16px 16px 16px; z-index:5;
+    background:rgba(8,11,21,0.72); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--hc, var(--line-strong)); border-radius:16px; padding:20px 22px;
+    opacity:0; transform:translateY(12px); pointer-events:none;
+    transition:opacity .35s ease, transform .35s ease;
+  }
+  .hub-detail.is-open{ opacity:1; transform:translateY(0); pointer-events:auto }
+  .hub-detail .hd-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px }
+  .hub-detail h3{ font-family:var(--f-display); font-size:20px; color:var(--hc, var(--moon)); letter-spacing:-.01em }
+  .hub-detail .hd-close{
+    background:none; border:1px solid var(--line-strong); border-radius:8px; color:var(--moon-mute);
+    width:26px; height:26px; cursor:pointer; font-size:14px; line-height:1; flex:none;
+  }
+  .hub-detail .hd-close:hover{ color:var(--moon); border-color:var(--moon-mute) }
+  .hub-detail p{ margin-top:10px; color:var(--moon-soft); font-size:13.5px; max-width:52ch }
+  .hub-detail ul{ list-style:none; margin-top:14px; display:flex; flex-direction:column; gap:6px }
+  .hub-detail li{
+    font-family:var(--f-mono); font-size:11.5px; color:var(--moon-mute);
+    border-left:2px solid var(--hc, var(--line-strong)); padding-left:10px;
+  }
+  @media (max-width:520px){
+    .hub-detail{ inset:auto 10px 10px 10px; padding:16px 18px }
+    .hub-detail h3{ font-size:17px }
   }
 
   .feed-input{
@@ -170,7 +203,7 @@
   <header class="hero">
     <div class="eyebrow">Lab · Athena</div>
     <h1>A mind,<br>mid-thought.</h1>
-    <p class="lede">Athena is a live map of how a coding agent's work moves through nine regions of a simulated mind, from reading the task to writing the change, drawn as a neural network instead of a progress bar.</p>
+    <p class="lede">Athena is a live map of how a coding agent's work moves through nine regions of a simulated mind, from reading the task to writing the change, drawn as a neural network instead of a progress bar. Drag it, zoom into it, click a region to see what it does.</p>
   </header>
 
   <section class="athena-section">
@@ -178,43 +211,57 @@
     <div class="athena-shell">
       <div class="neural-frame">
         <canvas id="athena-canvas" width="560" height="560" aria-hidden="true"></canvas>
-        <div class="hub" data-hub="prefrontal" style="--hx:0.50; --hy:0.13; --hc:#E8A54C">
+        <div class="hub" data-hub="prefrontal" style="--hc:#E8A54C">
           <div class="hub-name">Prefrontal</div>
           <div class="hub-stat"><span class="n">142</span> neurons · firing <span class="n rate">2.4k</span></div>
         </div>
-        <div class="hub" data-hub="language" style="--hx:0.78; --hy:0.22; --hc:#E8615C">
+        <div class="hub" data-hub="language" style="--hc:#E8615C">
           <div class="hub-name">Language</div>
           <div class="hub-stat"><span class="n">210</span> neurons · firing <span class="n rate">3.4k</span></div>
         </div>
-        <div class="hub" data-hub="hippocampus" style="--hx:0.86; --hy:0.44; --hc:#5B8DEF">
+        <div class="hub" data-hub="hippocampus" style="--hc:#5B8DEF">
           <div class="hub-name">Hippocampus</div>
           <div class="hub-stat"><span class="n">88</span> neurons · firing <span class="n rate">1.2k</span></div>
         </div>
-        <div class="hub" data-hub="sensory" style="--hx:0.82; --hy:0.69; --hc:#4FD1E8">
+        <div class="hub" data-hub="sensory" style="--hc:#4FD1E8">
           <div class="hub-name">Sensory Cortex</div>
           <div class="hub-stat"><span class="n">104</span> neurons · firing <span class="n rate">1.8k</span></div>
         </div>
-        <div class="hub" data-hub="motor" style="--hx:0.70; --hy:0.85; --hc:#6FCF7A">
+        <div class="hub" data-hub="motor" style="--hc:#6FCF7A">
           <div class="hub-name">Motor Cortex</div>
           <div class="hub-stat"><span class="n">132</span> neurons · firing <span class="n rate">2.0k</span></div>
         </div>
-        <div class="hub" data-hub="cerebellum" style="--hx:0.30; --hy:0.85; --hc:#E87FC0">
+        <div class="hub" data-hub="cerebellum" style="--hc:#E87FC0">
           <div class="hub-name">Cerebellum</div>
           <div class="hub-stat"><span class="n">76</span> neurons · firing <span class="n rate">1.1k</span></div>
         </div>
-        <div class="hub" data-hub="feature" style="--hx:0.18; --hy:0.69; --hc:#E8D34C">
+        <div class="hub" data-hub="feature" style="--hc:#E8D34C">
           <div class="hub-name">Feature Layer</div>
           <div class="hub-stat"><span class="n">96</span> neurons · firing <span class="n rate">1.6k</span></div>
         </div>
-        <div class="hub" data-hub="association" style="--hx:0.14; --hy:0.44; --hc:#9B7FE0">
+        <div class="hub" data-hub="association" style="--hc:#9B7FE0">
           <div class="hub-name">Association</div>
           <div class="hub-stat"><span class="n">154</span> neurons · firing <span class="n rate">2.8k</span></div>
         </div>
-        <div class="hub" data-hub="concept" style="--hx:0.22; --hy:0.22; --hc:#6BC5BD">
+        <div class="hub" data-hub="concept" style="--hc:#6BC5BD">
           <div class="hub-name">Concept Layer</div>
           <div class="hub-stat"><span class="n">128</span> neurons · firing <span class="n rate">2.1k</span></div>
         </div>
+
+        <div class="hub-detail" id="hubDetail">
+          <div class="hd-top">
+            <h3 id="hdName"></h3>
+            <button class="hd-close" id="hdClose" aria-label="Close">✕</button>
+          </div>
+          <p id="hdDesc"></p>
+          <ul id="hdNeurons"></ul>
+        </div>
       </div>
+    </div>
+    <div class="frame-hint">
+      <span>drag to rotate</span>
+      <span>scroll to zoom</span>
+      <span>click a region</span>
     </div>
     <form class="feed-input" id="feedForm">
       <input type="text" id="feedText" placeholder="Feed the brain… type something" autocomplete="off" maxlength="80" />
@@ -225,8 +272,8 @@
 
   <section class="note">
     <h2>What this is</h2>
-    <p>Every file a coding agent touches passes through the same rough stages: understand the request, work out what needs to change, generate the code, reason about edge cases, pull in context it remembers, then act on the file. This maps those stages as nine firing regions instead of a log scrolling past.</p>
-    <p>Type something into the field above and Athena lights up whichever region best fits it, matched by keyword entirely in your browser. Nothing you type is sent anywhere or stored.</p>
+    <p>Every file a coding agent touches passes through the same rough stages: understand the request, work out what needs to change, generate the code, reason about edge cases, pull in context it remembers, then act on the file. This maps those stages as nine firing regions in 3D instead of a log scrolling past.</p>
+    <p>Type something into the field above and Athena lights up whichever region best fits it, matched by keyword entirely in your browser. Click a region to open it up. Nothing you type is sent anywhere or stored.</p>
     <p class="mut">This page is a scripted animation, not a live connection to a real session or a literal diagram of how Claude Code works internally. It exists to show the shape of the process, not the terminal it actually runs in.</p>
   </section>
 
@@ -235,6 +282,14 @@
   </footer>
 
 </div>
-<script src="athena.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="athena.js"></script>
 </body>
 </html>

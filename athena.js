@@ -1,9 +1,20 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
 (function () {
   var canvas = document.getElementById('athena-canvas');
-  var ctx = canvas.getContext('2d');
+  var frameEl = document.querySelector('.neural-frame');
   var feed = document.getElementById('feed');
   var feedForm = document.getElementById('feedForm');
   var feedText = document.getElementById('feedText');
+  var hubDetail = document.getElementById('hubDetail');
+  var hdName = document.getElementById('hdName');
+  var hdDesc = document.getElementById('hdDesc');
+  var hdNeurons = document.getElementById('hdNeurons');
+  var hdClose = document.getElementById('hdClose');
 
   var FILES = [
     'auth/session.ts', 'api/routes.py', 'components/Chart.tsx',
@@ -14,15 +25,42 @@
   ];
 
   var HUBS = [
-    { key: 'prefrontal',   name: 'Prefrontal',     color: '#E8A54C', x: 0.50, y: 0.13, count: 142, rate: 2.4 },
-    { key: 'language',     name: 'Language',       color: '#E8615C', x: 0.78, y: 0.22, count: 210, rate: 3.4 },
-    { key: 'hippocampus',  name: 'Hippocampus',    color: '#5B8DEF', x: 0.86, y: 0.44, count: 88,  rate: 1.2 },
-    { key: 'sensory',      name: 'Sensory Cortex', color: '#4FD1E8', x: 0.82, y: 0.69, count: 104, rate: 1.8 },
-    { key: 'motor',        name: 'Motor Cortex',   color: '#6FCF7A', x: 0.70, y: 0.85, count: 132, rate: 2.0 },
-    { key: 'cerebellum',   name: 'Cerebellum',     color: '#E87FC0', x: 0.30, y: 0.85, count: 76,  rate: 1.1 },
-    { key: 'feature',      name: 'Feature Layer',  color: '#E8D34C', x: 0.18, y: 0.69, count: 96,  rate: 1.6 },
-    { key: 'association',  name: 'Association',    color: '#9B7FE0', x: 0.14, y: 0.44, count: 154, rate: 2.8 },
-    { key: 'concept',      name: 'Concept Layer',  color: '#6BC5BD', x: 0.22, y: 0.22, count: 128, rate: 2.1 }
+    { key: 'prefrontal', name: 'Prefrontal', color: 0xE8A54C,
+      desc: "Decides what matters first. Reads the request, weighs the options, sets the plan before a single line changes.",
+      neurons: ['prioritize the auth fix', 'should this wait for review', 'plan: refactor before extending'],
+      count: 142, rate: 2.4 },
+    { key: 'language', name: 'Language', color: 0xE8615C,
+      desc: "Turns intent into syntax. Every variable name, every branch, every string is a small translation from thought to code.",
+      neurons: ['const or let', 'name this handleSubmit', 'docstring for parseConfig'],
+      count: 210, rate: 3.4 },
+    { key: 'hippocampus', name: 'Hippocampus', color: 0x5B8DEF,
+      desc: "Holds what came before. Past files touched, past decisions made, the context that lets a session pick up where the last one left off.",
+      neurons: ['recall the schema from migration 003', 'this pattern was rejected last week', 'remembers the naming convention'],
+      count: 88, rate: 1.2 },
+    { key: 'sensory', name: 'Sensory Cortex', color: 0x4FD1E8,
+      desc: "Reads before it writes. Every file, every error message, every diff is data flowing in before anything flows back out.",
+      neurons: ['reading auth/session.ts', 'parsing the stack trace', 'scanning for existing tests'],
+      count: 104, rate: 1.8 },
+    { key: 'motor', name: 'Motor Cortex', color: 0x6FCF7A,
+      desc: "Where thought becomes action. The actual edit, the actual commit, the keystrokes that leave the mind and land in the repo.",
+      neurons: ['writing the fix', 'running the test suite', 'git commit -m'],
+      count: 132, rate: 2.0 },
+    { key: 'cerebellum', name: 'Cerebellum', color: 0xE87FC0,
+      desc: "Fine-tunes the motion. Catches the awkward line, smooths the edge case, coordinates small corrections into one clean change.",
+      neurons: ['tightening the diff', 'removing a stray console.log', 'aligning indentation'],
+      count: 76, rate: 1.1 },
+    { key: 'feature', name: 'Feature Layer', color: 0xE8D34C,
+      desc: "Extracts what's actually being asked for, underneath the words. A request is rarely as simple as it first sounds.",
+      neurons: ['unpacking the requirement', 'spotting the missing edge case', 'scoping the smallest honest version'],
+      count: 96, rate: 1.6 },
+    { key: 'association', name: 'Association', color: 0x9B7FE0,
+      desc: "Connects this to everything else. Why this file, why this pattern, why now, reasoning is mostly finding the right thread to pull.",
+      neurons: ['relates to the auth refactor', 'similar bug fixed in v1.2', 'because the tests expect this shape'],
+      count: 154, rate: 2.8 },
+    { key: 'concept', name: 'Concept Layer', color: 0x6BC5BD,
+      desc: "Understands the request before touching anything. What is actually being asked, stripped of how it was phrased.",
+      neurons: ["the real ask is caching, not speed", 'this is a naming problem, not a logic bug', "defining 'done' for this task"],
+      count: 128, rate: 2.1 }
   ];
 
   var KEYWORDS = {
@@ -37,126 +75,270 @@
     concept:     ['understand', 'concept', 'meaning', 'explain', 'define', 'what is', 'think']
   };
 
-  var LEAVES_PER_HUB = 20;
-  var MAX_PULSES = 10;
-  var BASE_R = 0.15;
-  var size = canvas.width;
-  var dpr = Math.min(window.devicePixelRatio || 1, 2);
-  var core = { x: 0.5, y: 0.5 };
-  var pulses = [];
-  var lastSpawn = 0;
-  var spawnGap = 550;
-  var startedAt = performance.now();
-  var labelFont = '"Saira", sans-serif';
+  function colorCss(hex) { return '#' + hex.toString(16).padStart(6, '0').toUpperCase(); }
 
-  document.fonts.load('10px "Geist Pixel Square"').then(function () {
-    labelFont = '"Geist Pixel Square", "Saira", sans-serif';
-  });
+  function fibonacciSphere(n, radius) {
+    var pts = [];
+    var offset = 2 / n;
+    var increment = Math.PI * (3 - Math.sqrt(5));
+    for (var i = 0; i < n; i++) {
+      var y = ((i * offset) - 1) + (offset / 2);
+      var r = Math.sqrt(Math.max(0, 1 - y * y));
+      var phi = i * increment;
+      var x = Math.cos(phi) * r;
+      var z = Math.sin(phi) * r;
+      pts.push(new THREE.Vector3(x, y, z).multiplyScalar(radius));
+    }
+    return pts;
+  }
+
+  var CORE_R = 1.05;
+  var HUB_R = 3.1;
+  var positions = fibonacciSphere(HUBS.length, HUB_R);
+  HUBS.forEach(function (hub, i) { hub.anchor = positions[i]; });
+
+  // ---------- renderer / scene ----------
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.set(0, 0.6, 8.5);
+
+  var controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.enablePan = false;
+  controls.minDistance = 4.5;
+  controls.maxDistance = 13;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.35;
+  var desiredTarget = new THREE.Vector3(0, 0, 0);
+
+  var composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  var bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.4, 0.38);
+  composer.addPass(bloom);
 
   function resize() {
-    var rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    size = canvas.width;
+    var rect = frameEl.getBoundingClientRect();
+    var w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    composer.setSize(w, h);
+    bloom.setSize(w, h);
   }
   window.addEventListener('resize', resize);
-  resize();
 
-  function px(fx, fy) {
-    return { x: fx * size, y: fy * size };
-  }
+  // ---------- starfield ----------
+  (function starfield() {
+    var n = 500;
+    var geo = new THREE.BufferGeometry();
+    var pos = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      var r = 20 + Math.random() * 18;
+      var theta = Math.random() * Math.PI * 2;
+      var phi = Math.acos(2 * Math.random() - 1);
+      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+      pos[i * 3 + 2] = r * Math.cos(phi);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var mat = new THREE.PointsMaterial({ color: 0xdce6f5, size: 0.05, transparent: true, opacity: 0.55, depthWrite: false });
+    scene.add(new THREE.Points(geo, mat));
+  })();
+
+  // ---------- core blob ----------
+  var coreUniforms = {
+    uTime: { value: 0 },
+    uColorA: { value: new THREE.Color(0x5f92e8) },
+    uColorB: { value: new THREE.Color(0xffffff) }
+  };
+  var coreMat = new THREE.ShaderMaterial({
+    uniforms: coreUniforms,
+    vertexShader: [
+      'uniform float uTime;',
+      'varying vec3 vNormal;',
+      'varying float vDisp;',
+      'float hash(vec3 p){ return fract(sin(dot(p, vec3(41.3,289.1,127.1)))*43758.5453); }',
+      'float vnoise(vec3 p){',
+      '  vec3 i = floor(p); vec3 f = fract(p); f = f*f*(3.0-2.0*f);',
+      '  float n000=hash(i+vec3(0,0,0)); float n100=hash(i+vec3(1,0,0));',
+      '  float n010=hash(i+vec3(0,1,0)); float n110=hash(i+vec3(1,1,0));',
+      '  float n001=hash(i+vec3(0,0,1)); float n101=hash(i+vec3(1,0,1));',
+      '  float n011=hash(i+vec3(0,1,1)); float n111=hash(i+vec3(1,1,1));',
+      '  return mix(mix(mix(n000,n100,f.x),mix(n010,n110,f.x),f.y),',
+      '             mix(mix(n001,n101,f.x),mix(n011,n111,f.x),f.y), f.z);',
+      '}',
+      'void main(){',
+      '  vNormal = normalize(normalMatrix * normal);',
+      '  float n = vnoise(position * 1.7 + uTime * 0.10) - 0.5;',
+      '  float disp = n * 0.34;',
+      '  vDisp = n;',
+      '  vec3 newPos = position + normal * disp;',
+      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(newPos, 1.0);',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'uniform vec3 uColorA;',
+      'uniform vec3 uColorB;',
+      'varying vec3 vNormal;',
+      'varying float vDisp;',
+      'void main(){',
+      '  float fres = pow(1.0 - abs(vNormal.z), 2.2);',
+      '  vec3 col = mix(uColorA, uColorB, clamp(vDisp * 1.4 + 0.30, 0.0, 1.0));',
+      '  col += fres * 0.32;',
+      '  gl_FragColor = vec4(col, 1.0);',
+      '}'
+    ].join('\n')
+  });
+  var coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(CORE_R, 5), coreMat);
+  scene.add(coreMesh);
+
+  var haloMat = new THREE.SpriteMaterial({
+    map: (function () {
+      var c = document.createElement('canvas'); c.width = c.height = 128;
+      var x = c.getContext('2d');
+      var g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(140,180,255,0.32)');
+      g.addColorStop(1, 'rgba(140,180,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    })(),
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  var halo = new THREE.Sprite(haloMat);
+  halo.scale.set(CORE_R * 3.1, CORE_R * 3.1, 1);
+  scene.add(halo);
+
+  // ---------- particle sprite texture ----------
+  var dotTexture = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 32;
+    var x = c.getContext('2d');
+    var g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  })();
+
+  // ---------- per-hub geometry: strands + particle cloud + hitbox ----------
+  var STRANDS_PER_HUB = 5;
+  var PARTICLES_PER_HUB = 28;
 
   HUBS.forEach(function (hub) {
-    hub.angle = Math.atan2(hub.y - core.y, hub.x - core.x);
-    hub.leaves = [];
-    for (var i = 0; i < LEAVES_PER_HUB; i++) {
-      var jx = hub.x + (Math.random() - 0.5) * 0.11;
-      var jy = hub.y + (Math.random() - 0.5) * 0.11;
-      var bow = (Math.random() - 0.5) * 0.5;
-      hub.leaves.push({
-        fx: jx, fy: jy, bow: bow,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.4 + Math.random() * 0.5,
-        r: 0.8 + Math.random() * 1.1,
-        flashAt: 0
-      });
+    var css = colorCss(hub.color);
+    var el = document.querySelector('.hub[data-hub="' + hub.key + '"]');
+    hub.el = el;
+    if (el) el.style.setProperty('--hc', css);
+
+    var originDir = hub.anchor.clone().normalize();
+    hub.origin = originDir.clone().multiplyScalar(CORE_R);
+
+    hub.strands = [];
+    var strandGroup = new THREE.Group();
+    for (var i = 0; i < STRANDS_PER_HUB; i++) {
+      var target = hub.anchor.clone().add(
+        new THREE.Vector3((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.7)
+      );
+      var mid = hub.origin.clone().lerp(target, 0.5).add(
+        new THREE.Vector3((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 1.1)
+      );
+      var curve = new THREE.QuadraticBezierCurve3(hub.origin, mid, target);
+      var pts = curve.getPoints(24);
+      var geo = new THREE.BufferGeometry().setFromPoints(pts);
+      var mat = new THREE.LineBasicMaterial({ color: hub.color, transparent: true, opacity: 0.22 });
+      var line = new THREE.Line(geo, mat);
+      strandGroup.add(line);
+      hub.strands.push({ curve: curve, mat: mat, phase: Math.random() * Math.PI * 2, speed: 0.5 + Math.random() * 0.6 });
     }
+    scene.add(strandGroup);
+
+    var pPos = new Float32Array(PARTICLES_PER_HUB * 3);
+    for (var j = 0; j < PARTICLES_PER_HUB; j++) {
+      var p = hub.anchor.clone().add(
+        new THREE.Vector3((Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.0)
+      );
+      pPos[j * 3] = p.x; pPos[j * 3 + 1] = p.y; pPos[j * 3 + 2] = p.z;
+    }
+    var pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    var pMat = new THREE.PointsMaterial({
+      color: hub.color, size: 0.11, map: dotTexture, transparent: true,
+      opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+    });
+    var points = new THREE.Points(pGeo, pMat);
+    scene.add(points);
+    hub.points = points;
+    hub.burstT = 0;
+
+    var hitGeo = new THREE.SphereGeometry(0.75, 12, 12);
+    var hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    var hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.copy(hub.anchor);
+    hitMesh.userData.hub = hub;
+    scene.add(hitMesh);
+    hub.hitMesh = hitMesh;
   });
 
-  function curvePoint(a, ctrl, b, t) {
-    var u = 1 - t;
-    return {
-      x: u * u * a.x + 2 * u * t * ctrl.x + t * t * b.x,
-      y: u * u * a.y + 2 * u * t * ctrl.y + t * t * b.y
-    };
+  // ---------- pulses (traveling sparks) ----------
+  var pulses = [];
+  var pulseGeo = new THREE.SphereGeometry(0.05, 8, 8);
+
+  function spawnPulse(hub, manual) {
+    var mat = new THREE.MeshBasicMaterial({ color: manual ? 0xffffff : hub.color, transparent: true, opacity: 1 });
+    var mesh = new THREE.Mesh(pulseGeo, mat);
+    mesh.scale.setScalar(manual ? 1.8 : 1);
+    scene.add(mesh);
+    var strand = hub.strands[Math.floor(Math.random() * hub.strands.length)];
+    pulses.push({ hub: hub, strand: strand, mesh: mesh, start: performance.now(), duration: manual ? 1100 : 750 });
   }
 
-  function controlPoint(a, b, bow) {
-    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    var dx = b.x - a.x, dy = b.y - a.y;
-    return { x: mx - dy * bow, y: my + dx * bow };
-  }
-
-  function hexToRgba(hex, alpha) {
-    var r = parseInt(hex.slice(1, 3), 16);
-    var g = parseInt(hex.slice(3, 5), 16);
-    var b = parseInt(hex.slice(5, 7), 16);
-    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
-  }
-
+  // ---------- feed log + hub stats ----------
+  var startedAt = performance.now();
   function fmtTime(ms) {
-    var s = Math.floor(ms / 1000);
-    var m = Math.floor(s / 60);
-    s = s % 60;
+    var s = Math.floor(ms / 1000), m = Math.floor(s / 60); s = s % 60;
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
-
   function buildFeedLine(keyword, keywordColor, restText) {
     var el = document.createElement('div');
     el.className = 'line';
-    var t = document.createElement('span');
-    t.className = 't';
-    t.textContent = fmtTime(performance.now() - startedAt);
-    var k = document.createElement('span');
-    k.className = 'k';
-    k.style.color = keywordColor;
-    k.textContent = keyword;
-    el.appendChild(t);
-    el.appendChild(k);
-    el.appendChild(document.createTextNode(' ' + restText));
+    var t = document.createElement('span'); t.className = 't'; t.textContent = fmtTime(performance.now() - startedAt);
+    var k = document.createElement('span'); k.className = 'k'; k.style.color = keywordColor; k.textContent = keyword;
+    el.appendChild(t); el.appendChild(k); el.appendChild(document.createTextNode(' ' + restText));
     return el;
   }
-
   function pushFeed(el) {
     feed.insertBefore(el, feed.firstChild);
     while (feed.children.length > 8) feed.removeChild(feed.lastChild);
   }
-
   function bumpHub(hub, boost) {
     hub.count += Math.random() < (boost ? 0.9 : 0.5) ? (boost ? 2 : 1) : 0;
     hub.rate = Math.max(0.4, hub.rate + (Math.random() - 0.45) * (boost ? 0.4 : 0.15));
-    var el = document.querySelector('.hub[data-hub="' + hub.key + '"]');
-    if (!el) return;
-    el.querySelector('.hub-stat .n').textContent = hub.count;
-    el.querySelector('.hub-stat .rate').textContent = hub.rate.toFixed(1) + 'k';
+    if (!hub.el) return;
+    hub.el.querySelector('.hub-stat .n').textContent = hub.count;
+    hub.el.querySelector('.hub-stat .rate').textContent = hub.rate.toFixed(1) + 'k';
   }
 
-  function spawnPulse(now) {
-    if (pulses.length >= MAX_PULSES) return;
-    var hub = HUBS[Math.floor(Math.random() * HUBS.length)];
-    var leaf = hub.leaves[Math.floor(Math.random() * hub.leaves.length)];
-    pulses.push({ hub: hub, leaf: leaf, start: now, duration: 650 + Math.random() * 550 });
-    bumpHub(hub, false);
-    var file = FILES[Math.floor(Math.random() * FILES.length)];
-    pushFeed(buildFeedLine(hub.name.toLowerCase(), hub.color, '→ ' + file));
+  var lastSpawn = 0, spawnGap = 550;
+  function ambientTick(now) {
+    if (now - lastSpawn > spawnGap) {
+      lastSpawn = now;
+      spawnGap = 450 + Math.random() * 500;
+      var hub = HUBS[Math.floor(Math.random() * HUBS.length)];
+      spawnPulse(hub, false);
+      bumpHub(hub, false);
+      var file = FILES[Math.floor(Math.random() * FILES.length)];
+      pushFeed(buildFeedLine(hub.name.toLowerCase(), colorCss(hub.color), '→ ' + file));
+    }
   }
 
   function matchHub(text) {
-    var t = text.toLowerCase();
-    var best = null, bestScore = 0;
+    var t = text.toLowerCase(), best = null, bestScore = 0;
     HUBS.forEach(function (hub) {
-      var kws = KEYWORDS[hub.key] || [];
-      var score = 0;
+      var kws = KEYWORDS[hub.key] || [], score = 0;
       kws.forEach(function (kw) { if (t.indexOf(kw) !== -1) score++; });
       if (score > bestScore) { bestScore = score; best = hub; }
     });
@@ -165,12 +347,11 @@
 
   function feedBrain(text) {
     var hub = matchHub(text);
-    var leaf = hub.leaves[Math.floor(Math.random() * hub.leaves.length)];
-    pulses.push({ hub: hub, leaf: leaf, start: performance.now(), duration: 950, manual: true });
+    spawnPulse(hub, true);
     bumpHub(hub, true);
-    pushFeed(buildFeedLine('you fed', hub.color, '"' + text + '" → ' + hub.name.toLowerCase()));
+    burst(hub);
+    pushFeed(buildFeedLine('you fed', colorCss(hub.color), '"' + text + '" → ' + hub.name.toLowerCase()));
   }
-
   if (feedForm) {
     feedForm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -181,128 +362,111 @@
     });
   }
 
-  function blobRadiusMul(angle, now) {
-    var t = now / 1000;
-    return 1 +
-      0.16 * Math.sin(3 * angle + t * 0.35) +
-      0.09 * Math.sin(5 * angle - t * 0.5) +
-      0.06 * Math.sin(8 * angle + t * 0.7);
+  // ---------- burst + detail panel ----------
+  var activeHub = null;
+
+  function burst(hub) { hub.burstT = 1; }
+
+  function openHub(hub) {
+    if (activeHub && activeHub.el) activeHub.el.classList.remove('is-active');
+    activeHub = hub;
+    if (hub.el) hub.el.classList.add('is-active');
+    burst(hub);
+    desiredTarget.copy(hub.anchor).multiplyScalar(0.45);
+    hdName.textContent = hub.name;
+    hdName.style.color = colorCss(hub.color);
+    hdDesc.textContent = hub.desc;
+    hdNeurons.innerHTML = '';
+    hub.neurons.forEach(function (n) {
+      var li = document.createElement('li');
+      li.style.borderColor = colorCss(hub.color);
+      li.textContent = n;
+      hdNeurons.appendChild(li);
+    });
+    hubDetail.style.setProperty('--hc', colorCss(hub.color));
+    hubDetail.classList.add('is-open');
   }
-
-  function blobPoint(angle, now) {
-    var c = px(core.x, core.y);
-    var r = BASE_R * size * blobRadiusMul(angle, now);
-    return { x: c.x + Math.cos(angle) * r, y: c.y + Math.sin(angle) * r };
+  function closeHub() {
+    if (activeHub && activeHub.el) activeHub.el.classList.remove('is-active');
+    activeHub = null;
+    hubDetail.classList.remove('is-open');
+    desiredTarget.set(0, 0, 0);
   }
+  hdClose.addEventListener('click', closeHub);
+  HUBS.forEach(function (hub) {
+    if (!hub.el) return;
+    hub.el.addEventListener('click', function () { openHub(hub); });
+  });
 
-  function drawCore(now) {
-    var c = px(core.x, core.y);
-    var N = 56;
+  // ---------- pointer click-vs-drag on canvas ----------
+  var raycaster = new THREE.Raycaster();
+  var pointerNDC = new THREE.Vector2();
+  var downX = 0, downY = 0;
+  canvas.addEventListener('pointerdown', function (e) { downX = e.clientX; downY = e.clientY; });
+  canvas.addEventListener('pointerup', function (e) {
+    var dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+    if (dist > 6) return;
+    var rect = canvas.getBoundingClientRect();
+    pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNDC, camera);
+    var hits = raycaster.intersectObjects(HUBS.map(function (h) { return h.hitMesh; }));
+    if (hits.length) openHub(hits[0].object.userData.hub);
+    else closeHub();
+  });
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    var halo = ctx.createRadialGradient(c.x, c.y, BASE_R * size * 0.5, c.x, c.y, BASE_R * size * 2.1);
-    halo.addColorStop(0, 'rgba(130,175,255,0.30)');
-    halo.addColorStop(1, 'rgba(130,175,255,0)');
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, BASE_R * size * 2.1, 0, Math.PI * 2);
-    ctx.fillStyle = halo;
-    ctx.fill();
-    ctx.restore();
-
-    ctx.beginPath();
-    for (var i = 0; i <= N; i++) {
-      var angle = (i / N) * Math.PI * 2;
-      var p = blobPoint(angle, now);
-      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    var grad = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, BASE_R * size * 1.3);
-    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-    grad.addColorStop(0.38, 'rgba(185,213,255,0.88)');
-    grad.addColorStop(0.72, 'rgba(95,145,230,0.55)');
-    grad.addColorStop(1, 'rgba(60,100,200,0)');
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 1.4 * dpr;
-    ctx.beginPath();
-    var segs = 12;
-    for (var s = 0; s <= segs; s++) {
-      var tt = s / segs;
-      var yy = c.y + (tt - 0.5) * BASE_R * size * 1.6;
-      var wob = Math.sin(tt * Math.PI * 2 + now / 700) * BASE_R * size * 0.1;
-      var xx = c.x + wob;
-      if (s === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawHubEdges(hub, now) {
-    var originPx = blobPoint(hub.angle, now);
-    ctx.lineWidth = 0.8 * dpr;
-    hub.leaves.forEach(function (leaf) {
-      var leafPx = px(leaf.fx, leaf.fy);
-      var ctrl = controlPoint(originPx, leafPx, leaf.bow);
-      var breathe = 0.14 + 0.09 * Math.sin(now / 900 * leaf.speed + leaf.phase);
-      ctx.strokeStyle = hexToRgba(hub.color, breathe);
-      ctx.beginPath();
-      ctx.moveTo(originPx.x, originPx.y);
-      ctx.quadraticCurveTo(ctrl.x, ctrl.y, leafPx.x, leafPx.y);
-      ctx.stroke();
-
-      var flashAlpha = leaf.flashAt && now - leaf.flashAt < 400 ? 1 - (now - leaf.flashAt) / 400 : 0;
-      var r = (leaf.r + flashAlpha * 2.2) * dpr;
-      ctx.beginPath();
-      ctx.arc(leafPx.x, leafPx.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = hexToRgba(hub.color, 0.45 + flashAlpha * 0.5);
-      ctx.fill();
+  // ---------- label projection ----------
+  var tmpV = new THREE.Vector3();
+  function updateLabels() {
+    HUBS.forEach(function (hub) {
+      if (!hub.el) return;
+      tmpV.copy(hub.anchor).project(camera);
+      if (tmpV.z > 1) { hub.el.style.display = 'none'; return; }
+      var rect = frameEl.getBoundingClientRect();
+      var x = (tmpV.x * 0.5 + 0.5) * rect.width;
+      var y = (-tmpV.y * 0.5 + 0.5) * rect.height;
+      hub.el.style.display = '';
+      hub.el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%)';
     });
   }
 
-  function drawPulses(now) {
+  // ---------- render loop ----------
+  function animate(now) {
+    coreUniforms.uTime.value = now / 1000;
+
+    HUBS.forEach(function (hub) {
+      hub.strands.forEach(function (s) {
+        s.mat.opacity = 0.14 + 0.1 * Math.sin(now / 900 * s.speed + s.phase);
+      });
+      if (hub.burstT > 0) {
+        hub.burstT = Math.max(0, hub.burstT - 0.02);
+        var s = 1 + hub.burstT * 0.9;
+        hub.points.scale.setScalar(s);
+        hub.points.material.opacity = 0.85 + hub.burstT * 0.15;
+      }
+    });
+
     for (var i = pulses.length - 1; i >= 0; i--) {
       var p = pulses[i];
       var t = (now - p.start) / p.duration;
       if (t >= 1) {
-        p.leaf.flashAt = now;
+        scene.remove(p.mesh);
         pulses.splice(i, 1);
         continue;
       }
-      var originPx = blobPoint(p.hub.angle, now);
-      var leafPx = px(p.leaf.fx, p.leaf.fy);
-      var ctrl = controlPoint(originPx, leafPx, p.leaf.bow);
-      var pos = curvePoint(originPx, ctrl, leafPx, t);
-      var r = (p.manual ? 4.2 : 3) * dpr;
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, r * (p.manual ? 3 : 2.2), 0, Math.PI * 2);
-      ctx.fillStyle = hexToRgba(p.hub.color, p.manual ? 0.32 : 0.22);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#EEF2FA';
-      ctx.fill();
-    }
-  }
-
-  function frame(now) {
-    ctx.clearRect(0, 0, size, size);
-    drawCore(now);
-    HUBS.forEach(function (hub) { drawHubEdges(hub, now); });
-    drawPulses(now);
-
-    if (now - lastSpawn > spawnGap) {
-      lastSpawn = now;
-      spawnGap = 450 + Math.random() * 500;
-      spawnPulse(now);
+      var pos = p.strand.curve.getPoint(Math.min(1, t));
+      p.mesh.position.copy(pos);
+      p.mesh.material.opacity = 1 - t;
     }
 
-    requestAnimationFrame(frame);
+    ambientTick(now);
+    controls.target.lerp(desiredTarget, 0.05);
+    controls.update();
+    updateLabels();
+    composer.render();
+    requestAnimationFrame(animate);
   }
 
-  requestAnimationFrame(frame);
+  resize();
+  requestAnimationFrame(animate);
 })();
